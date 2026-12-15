@@ -1,5 +1,7 @@
 # tnav-bridge
 
+[![ci](https://github.com/glunge/tnav-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/glunge/tnav-bridge/actions/workflows/ci.yml)
+
 用中文对话驱动 **Rock Flow Dynamics tNavigator** 跑油藏数值模拟。
 
 > 说「按 300 方/天注水，跑十年，看含水」，模型改 deck、跑求解器、读结果、出报告。
@@ -24,7 +26,7 @@
 | 层 | 内容 | 解决 |
 |---|---|---|
 | Skill | 中英术语表、踩坑库、单位约定、工作流 | "该改哪个关键字" |
-| MCP | 11 个任务级工具：查、改、验、跑、看 | "怎么安全地跑起来" |
+| MCP | 13 个任务级工具：查、改、验、跑、看 | "怎么安全地跑起来" |
 
 ## 已验证
 
@@ -33,8 +35,9 @@
 | 项 | 结果 |
 |---|---|
 | deck 解析 | 344 个关键字块，含 7 层 INCLUDE 展开 |
-| 格式验证 | `--nosim --auto-exit`，十几秒出结论 |
+| 格式验证 | `--nosim`，5–15 秒出结论，坏 deck 十秒内被拒 |
 | 真算例 | 215k 网格级教程模型，49 s 算完，`PROGRESS=100` / `TNAV_STATE_CALCULATED` |
+| 示例 deck | 自带的 75 格模型，求解 2 秒、墙钟 7 秒跑完 10 年，0 错误 |
 | 错误识别 | 0 误报（GPU 提示已过滤） |
 
 ## 安装
@@ -98,6 +101,38 @@ python skill/tnavigator-sim/scripts/kw.py TRACERS
 }
 ```
 
+## 示例
+
+[`examples/`](examples/) 里有手写的最小 deck，clone 下来就能验证环境：
+
+```bash
+# 只看格式，5–15 秒
+python skill/tnavigator-sim/scripts/run_case.py examples/mini_blackoil/MINI.DATA --mode validate
+
+# 真跑十年，2 秒算完
+python skill/tnavigator-sim/scripts/run_case.py examples/mini_blackoil/MINI.DATA --mode run --max-minutes 2
+```
+
+75 个网格块、一注一采十年、0 外部依赖。这两条跑通，说明可执行文件、许可、
+临时目录三件事都正常，可以换自己的工区模型了。
+
+## 把 Skill 装到本机
+
+Skill 不是 pip 包，靠**目录位置**被发现。两步：
+
+```bash
+pip install .        # 让 skill 里的脚本能 import tnav_bridge
+```
+
+```powershell
+# 复制到 Agent 的 skills 目录（路径按你所用的客户端改）
+Copy-Item skill/tnavigator-sim "$HOME\.agents\skills\" -Recurse
+```
+
+之后 Agent 在 `skills/tnavigator-sim/SKILL.md` 看到工作流，就会自己按
+「查手册 → 看现状 → 改 → 验证 → 真跑 → 出报告」的顺序调用 MCP 工具。
+脚本兼容两种跑法：在仓库里直接跑（自动向上找包），或装好后任意目录跑（直接 import）。
+
 ## 工具
 
 | 工具 | 作用 |
@@ -111,10 +146,12 @@ python skill/tnavigator-sim/scripts/kw.py TRACERS
 | `tnav_validate` | 只解析不计算 |
 | `tnav_run` | 真跑，支持异步 |
 | `tnav_status` | 轮询进度 |
+| `tnav_list_cases` | 列出一个目录下所有算例及其状态 |
 | `tnav_diagnostics` | 错误与警告明细 |
 | `tnav_report` | 状态摘要 + 节点报告 |
+| `tnav_read_status_file` | 读任意 `.status` 原文（排障用） |
 
-工具是**任务级**的，不是 API 镜像。十一个已经够多，再拆下去模型选不准。
+工具是**任务级**的，不是 API 镜像。十三个已经够多，再拆下去模型选不准。
 
 ## 三个必须知道的坑
 

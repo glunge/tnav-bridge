@@ -110,6 +110,35 @@ def is_success(status: dict | None, expect_calculated: bool = True) -> bool:
     return True
 
 
+# A deck the solver accepts is read, gridded and initialised before a single
+# time step runs. Those initial-in-place numbers are the earliest honest proof
+# that the deck is structurally sound. With ``--nosim`` the job then parks in
+# ``TNAV_STATE_PAUSED`` at 0% forever - that is success, not a hang.
+INIT_MARKERS = (
+    "孔隙体积",
+    "pore volume",
+    "初始石油储量",
+    "initial oil in place",
+    "reservoir volumes",
+    "原始地质储量",
+)
+
+
+def init_completed(case_dir: str | Path) -> bool:
+    """True once the solver has printed the initial-in-place block."""
+    directory = results_dir(case_dir)
+    if not directory.is_dir():
+        return False
+    path = next(iter(directory.glob("*.rlog")), None)
+    if path is None or not path.is_file():
+        return False
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace").lower()
+    except OSError:
+        return False
+    return any(marker in text for marker in INIT_MARKERS)
+
+
 def read_events(case_dir: str | Path) -> list[tuple[str, str]]:
     """Return ``(tag, message)`` pairs from the rlog, in file order."""
     path = results_dir(case_dir) / next(

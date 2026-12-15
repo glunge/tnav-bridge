@@ -47,12 +47,17 @@ tNavigator-con.exe --auto-run --auto-exit --max-calc-time=30 MODEL.DATA
 
 **修法**：从第一个 `{` 开始解析（`results.read_status` 已处理）。
 
-## 5. `--nosim` 只解析不计算，但需要 `--auto-exit`
+## 5. `--nosim` 不保证自己收尾，别拿进度判成败
 
-**现象**：单独 `--nosim` 会停在 `PAUSED` 不退出。
+**现象**：同样的 `--nosim --auto-exit`，有的模型以 `STATUS=finished`、`PROGRESS=0`
+正常退出；自写的小 deck 却一直停在 `TNAV_STATE_PAUSED`，把超时时间等满。
 
-**修法**：`--nosim --auto-exit`。此时 `STATUS=finished`、`PROGRESS=0` 属正常，
-表示"格式没问题、没计算"。
+**原因**：`--nosim` 只跳过时间步推进。读完 deck、建网格、算初始储量之后是否自动收尾，
+取决于模型的初始化路径，不是稳定行为——所以不能靠"进程退出"或"进度到 100"判通过。
+
+**修法**：以**初始储量数字出现**为通过判据（`results.init_completed` 找
+"孔隙体积 / 原始地质储量 / initial oil in place"）。看到这些数就是解析通过，
+随即杀掉进程。`tnav-bridge` 的 `validate` 已按此实现，几秒返回 `validate passed`。
 
 ## 6. `TRACER` 块少一个收尾斜杠
 
@@ -112,3 +117,36 @@ tNavigator 的 deck 可能带 C 风格条件编译。`#if 0` 里的内容是不�
 
 它不是"导出曲线"，而是设置写曲线的时间步掩码
 （`all` / `monthly` / `annually` / `first_and_2last`）。
+
+## 14. `.status` 的终态是分两次写的
+
+**现象**：算完了，但一瞬间读到的状态是 `SIM_STATUS=TNAV_STATE_CALCULATED` 配
+`STATUS=started`，被判定成"没跑完"。
+
+**原因**：求解器先翻 `SIM_STATUS`，隔几百毫秒再补 `STATUS=finished` 和 `PROGRESS=100`。
+在这段窗口里读文件，看到的是一个自相矛盾的状态。
+
+**修法**：读到终态后再轮询最多十秒等它稳定（`runner.run` 已实现），
+拿到 `STATUS` 才算数。反过来，也别只信 `PROGRESS`——它是最后才更新的那个。
+
+## 15. 井控关键字列错一位，解析不报错
+
+**现象**：跑得通、进度 100%，但 `.err` 里有一行
+`井 PROD 的井底压力限制未指定。将使用默认值 1.013 巴。`
+
+**原因**：`WCONPROD` 的字段是
+`井名 状态 控制方式 ORAT WRAT GRAT LRAT RESV BHP THP`。
+写 `ORAT 200 3* 100` 时，`100` 落进了 `RESV` 列，BHP 变成默认值。
+正确写法是 `ORAT 200 4* 100`——`RESV` 也要占一个默认位。
+
+**修法**：改完井控参数一定看 `tnav_diagnostics`。这类错位不会在解析阶段暴露，
+只会安静地改掉物理含义，比报错危险得多。
+
+## 16. `TOPS` 要逐格给
+
+**现象**：`文件 'MINI.DATA' 行 43: 数组中元素数量不正确（收到 25，预期 75）`。
+
+**原因**：`DIMENS 5 5 3` 有 75 个网格块。`DZ` 逐格给了 75 个值没问题，
+但 `TOPS` 容易按"25 列"给，tNavigator 期望逐格 75 个（每层的顶面深度）。
+
+**修法**：`25*2000 25*2010 25*2020 /`——三层各 25 个。

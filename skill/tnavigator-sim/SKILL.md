@@ -53,7 +53,23 @@ description: 用中文驱动 Rock Flow Dynamics tNavigator 跑油藏数值模拟
 | `tnav_validate` | 改完先验证 |
 | `tnav_run` | 真跑 |
 | `tnav_status` | 长作业轮询 |
+| `tnav_list_cases` | 一个目录下有好几个算例时 |
 | `tnav_report` / `tnav_diagnostics` | 出结果、查失败原因 |
+
+## 判成功，别判错
+
+**`tnav_validate` 成功的样子是进度 0%。** `--nosim` 让求解器读完 deck、建好网格、
+算完初始储量就停下，不再往前推，所以它不会自己跑到 100%。工具以"初始储量出现"
+作为判据，几秒内返回 `validate passed`。看到 0% 不要当失败，也不要重试。
+
+**`tnav_run` 要三个字段同时到位**：`STATUS=finished`、`SIM_STATUS=TNAV_STATE_CALCULATED`、
+`PROGRESS=100`。求解器先改 `SIM_STATUS`、后补 `STATUS`，中间差几百毫秒；
+工具已内置等待，但如果仍然不一致，隔几秒再 `tnav_status` 一次，别急着报失败。
+
+**"某限制未指定，使用默认值"通常是列错位。** 例如
+`井 PROD 的井底压力限制未指定，将使用默认值 1.013 巴`——这不是缺参数，
+而是 `WCONPROD` 的字段位置错了一格，BHP 被写进了 `RESV` 列。
+这类错误解析阶段不报，只在结果里留一条警告，所以改井控参数后要 `tnav_diagnostics` 看一眼。
 
 ## 中文意图 → deck 改动的对应关系
 

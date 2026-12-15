@@ -166,40 +166,77 @@ def run(
             creationflags=flags,
         )
 
-    budget = timeout_s or (max_minutes * 60 + 240 if mode == "run" else 300)
+    budget = timeout_s or (max_minutes * 60 + 240 if mode == "run" else 180)
     deadline = started + budget
     status: dict | None = None
     timed_out = False
     exited_early = False
+    rejected = ""
 
+    last_scan = 0.0
+    validated = False
     while True:
         status = results.read_status(case_dir) or status
         if results.is_terminal(status):
             break
-        if time.time() > deadline:
+        now = time.time()
+        if now > deadline:
             timed_out = True
             break
-        if proc.poll() is not None and status is None and time.time() - started > 20:
+        if mode == "validate" and status is not None and now - started > 5:
+            if results.init_completed(case_dir):
+                validated = True
+                break
+        # A deck the solver refuses never becomes terminal - it just sits there
+        # paused. Poll the error log so a bad deck fails in seconds, not minutes.
+        if now - started > 10 and now - last_scan > 3:
+            last_scan = now
+            diag = results.errors(case_dir, limit=3)
+            if diag["error_count"] > 0 and results.progress(status) == 0:
+                rejected = diag["errors"][0] if diag["errors"] else "solver reported an error"
+                break
+        if proc.poll() is not None and status is None and now - started > 20:
             exited_early = True
             break
         time.sleep(1.0)
 
-    if timed_out or exited_early:
+    if timed_out or exited_early or rejected or validated:
         pid = 0
         if status and str(status.get("PID", "")).isdigit():
             pid = int(status["PID"])
         _kill_tree(pid or proc.pid)
         proc.terminate()
 
+    # The solver flips SIM_STATUS a moment before it writes STATUS=finished and
+    # PROGRESS=100. Reading once right after the break catches a half-written
+    # file and reports a finished run as a failure, so wait for it to settle.
+    settle_until = time.time() + 10
+    while time.time() < settle_until:
+        fresh = results.read_status(case_dir)
+        if fresh:
+            status = fresh
+            if str(status.get("STATUS", "")).lower() in results.TERMINAL_STATUS:
+                break
+        time.sleep(0.5)
+
     status = results.read_status(case_dir) or status
     diag = results.errors(case_dir)
     wall = round(time.time() - started, 1)
 
     expect_calculated = mode == "run"
-    ok = (not timed_out) and results.is_success(status, expect_calculated)
+    ok = (not timed_out) and (
+        results.is_success(status, expect_calculated) or (validated and diag["error_count"] == 0)
+    )
 
-    if ok:
+    if validated and diag["error_count"] == 0:
+        message = (
+            f"validate passed in {wall}s: deck read and initialisation finished; "
+            f"the solver parks at 0% under --nosim, which is expected"
+        )
+    elif ok:
         message = f"{mode} finished: progress={results.progress(status)}% in {wall}s"
+    elif rejected:
+        message = f"deck rejected by the solver: {rejected}"
     elif timed_out:
         message = (
             f"timed out after {budget:.0f}s at progress={results.progress(status)}%; "

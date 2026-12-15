@@ -13,7 +13,10 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+try:  # 已 pip 安装到当前解释器
+    import tnav_bridge  # noqa: F401
+except ImportError:  # 直接在仓库里运行：仓库根就是脚本的上三级目录
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from tnav_bridge import keywords  # noqa: E402
 
