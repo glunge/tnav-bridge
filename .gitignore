@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+
+# 运行产物
+tnav_runs/
+runs/
+*.bak
+tnav_console.log
+
+# 手册派生物（受版权保护，绝不提交）
+.tnav_manual_*.txt
+*manual*.txt
+manual_keyword_index.csv
+manual_page_map.json
+manual_keywords_by_section.md
+
+# 本地算例（不要提交任何官方 deck 或结果）
+RESULTS/
+E1_RESULTS/
+*.UNSMRY
+*.UNRST
+*.S0001
+*.EGRID
+*.INIT
+*.SMSPEC
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

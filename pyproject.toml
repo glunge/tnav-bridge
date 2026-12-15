@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tnav-bridge"
+version = "0.1.0"
+description = "MCP server + agent skill that let a model drive Rock Flow Dynamics tNavigator from Chinese conversation."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["mcp", "reservoir-simulation", "tnavigator", "eclipse", "petroleum"]
+authors = [{ name = "tnav-bridge contributors" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: Microsoft :: Windows",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = ["mcp>=1.2"]
+
+[project.optional-dependencies]
+pdf = ["pypdf>=4"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+tnav-bridge = "tnav_bridge.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tnav_bridge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

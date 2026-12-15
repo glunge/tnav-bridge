@@ -1,0 +1,24 @@
+-- 一口生产井 + 一口注入井的最小写法
+-- 列的含义按 ECLIPSE 顺序，未知项用 n* 跳过比乱填安全。
+
+SCHEDULE
+
+WELSPECS
+  'P1' 'G1' 20 20 1* 'OIL' /
+  'I1' 'G1' 10 10 1* 'WATER' /
+/
+
+COMPDAT
+  'P1' 20 20  5  8 'OPEN' 2* 0.1 /
+  'I1' 10 10 10 15 'OPEN' 2* 0.1 /
+/
+
+-- 定油 100 m3/d，最小井底流压 150 bar
+WCONPROD
+  'P1' 'OPEN' 'ORAT' 100 3* 150 /
+/
+
+-- 定注 300 m3/d，最大井底流压 300 bar
+WCONINJE
+  'I1' 'WATER' 'OPEN' 'RATE' 300 1* 300 /
+/
